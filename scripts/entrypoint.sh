@@ -8,7 +8,7 @@ cd /opt/wifi-auth
 ./scripts/setup-radius.sh
 
 echo "[radius] starting (debug mode, log: /tmp/radius-debug.log)"
-freeradius -X > /tmp/radius-debug.log 2>&1 &
+./scripts/start-radius.sh || exit 1
 for i in $(seq 1 40); do
     grep -q "Ready to process requests" /tmp/radius-debug.log && break
     sleep 0.5

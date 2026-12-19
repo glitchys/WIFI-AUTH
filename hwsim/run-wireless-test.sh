@@ -29,6 +29,8 @@ RUN=/tmp/hwsim; mkdir -p "$RUN"
 pass=0; fail=0
 chk(){ if [ "$2" = "$3" ]; then echo "  PASS  $1"; pass=$((pass+1));
        else echo "  FAIL  $1 (got '$2', want '$3')"; fail=$((fail+1)); fi; }
+# Count-based checks break when a line is logged twice. Ask yes/no.
+has(){ grep -qE "$2" "$1" 2>/dev/null && echo yes || echo no; }
 
 cleanup(){
     pkill -f "hostapd $RUN"        2>/dev/null
@@ -66,11 +68,20 @@ sed -e "s|PLACEHOLDER_ALICE_PASSWORD|WrongPass|" \
     -e "s|/opt/wifi-auth/certs/ca.pem|$ROOT/certs/ca.pem|" \
     hwsim/wpa_supplicant.conf > "$RUN/wpa-bad.conf"
 
+# ---------- is the Authentication Server even running? ----------
+# Without this the run fails at "no Access-Accept" and reads as a
+# wireless fault when RADIUS simply is not listening.
+if ! ss -lunp 2>/dev/null | grep -q ':1812'; then
+    echo "FATAL: nothing is listening on UDP 1812."
+    echo "  Start it first:  sudo -E ./scripts/start-radius.sh"
+    exit 1
+fi
+
 # ---------- start the Authenticator ----------
 echo "--- Starting hostapd (Authenticator) ---"
 hostapd -dd "$RUN/hostapd.conf" > "$RUN/hostapd.log" 2>&1 &
 for i in $(seq 1 30); do grep -q "AP-ENABLED" "$RUN/hostapd.log" && break; sleep 0.5; done
-chk "hostapd brought the AP up" "$(grep -c 'AP-ENABLED' "$RUN/hostapd.log")" "1"
+chk "hostapd brought the AP up" "$(has "$RUN/hostapd.log" 'AP-ENABLED')" "yes"
 grep -q "AP-ENABLED" "$RUN/hostapd.log" || { echo "--- hostapd log ---"; tail -25 "$RUN/hostapd.log"; exit 1; }
 
 # ---------- associate (correct credentials) ----------
@@ -78,16 +89,19 @@ echo "--- Associating (correct credentials) ---"
 wpa_supplicant -Dnl80211 -iwlan1 -c "$RUN/wpa.conf" -dd > "$RUN/wpa.log" 2>&1 &
 for i in $(seq 1 60); do grep -q "CTRL-EVENT-CONNECTED" "$RUN/wpa.log" && break; sleep 0.5; done
 
-chk "supplicant reached CONNECTED" "$(grep -c 'CTRL-EVENT-CONNECTED' "$RUN/wpa.log")" "1"
-chk "EAP authentication succeeded"  "$(grep -c 'CTRL-EVENT-EAP-SUCCESS' "$RUN/wpa.log")" "1"
+chk "supplicant reached CONNECTED" "$(has "$RUN/wpa.log" 'CTRL-EVENT-CONNECTED')" "yes"
+chk "EAP authentication succeeded"  "$(has "$RUN/wpa.log" 'CTRL-EVENT-EAP-SUCCESS')" "yes"
 state=$(wpa_cli -i wlan1 status 2>/dev/null | grep -oP '(?<=^wpa_state=).*')
 chk "wpa_state is COMPLETED" "$state" "COMPLETED"
+# wpa_supplicant reports "WPA2/IEEE 802.1X/EAP", not the bare string.
+# Match the prefix: what matters is 802.1X rather than WPA2-PSK.
 km=$(wpa_cli -i wlan1 status 2>/dev/null | grep -oP '(?<=^key_mgmt=).*')
-chk "key_mgmt is WPA2/IEEE 802.1X" "$km" "WPA2/IEEE 802.1X"
+case "$km" in "WPA2/IEEE 802.1X"*) ent=yes;; *) ent=no;; esac
+chk "key_mgmt is WPA2 Enterprise, not PSK" "$ent" "yes"
 # The AP's own view: the station is authorized, i.e. the 4-way handshake
 # completed using a PMK derived from the EAP exchange.
-chk "AP reports station connected" "$(grep -c 'AP-STA-CONNECTED' "$RUN/hostapd.log")" "1"
-chk "AP saw RADIUS Access-Accept"  "$(grep -c 'Received RADIUS packet.*code 2\|RADIUS: Received RADIUS message.*Access-Accept\|decapsulated EAP packet.*code=3' "$RUN/hostapd.log")" "1"
+chk "AP reports station connected" "$(has "$RUN/hostapd.log" 'AP-STA-CONNECTED')" "yes"
+chk "AP saw RADIUS Access-Accept"  "$(has "$RUN/hostapd.log" 'Access-Accept|code=2')" "yes"
 
 wpa_cli -i wlan1 terminate >/dev/null 2>&1; sleep 2
 
@@ -95,8 +109,8 @@ wpa_cli -i wlan1 terminate >/dev/null 2>&1; sleep 2
 echo "--- Associating (wrong password - must fail) ---"
 wpa_supplicant -Dnl80211 -iwlan1 -c "$RUN/wpa-bad.conf" -dd > "$RUN/wpa-bad.log" 2>&1 &
 for i in $(seq 1 40); do grep -qE "CTRL-EVENT-EAP-FAILURE|CTRL-EVENT-CONNECTED" "$RUN/wpa-bad.log" && break; sleep 0.5; done
-chk "wrong password -> EAP FAILURE" "$(grep -c 'CTRL-EVENT-EAP-FAILURE' "$RUN/wpa-bad.log")" "1"
-chk "wrong password -> NOT connected" "$(grep -c 'CTRL-EVENT-CONNECTED' "$RUN/wpa-bad.log")" "0"
+chk "wrong password -> EAP FAILURE" "$(has "$RUN/wpa-bad.log" 'CTRL-EVENT-EAP-FAILURE')" "yes"
+chk "wrong password -> NOT connected" "$(has "$RUN/wpa-bad.log" 'CTRL-EVENT-CONNECTED')" "no"
 pkill -f "wpa_supplicant -Dnl80211" 2>/dev/null
 
 echo

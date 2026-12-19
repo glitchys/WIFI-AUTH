@@ -23,12 +23,25 @@ rm -rf /var/lib/ldap/* /etc/ldap/slapd.d/*
 dpkg-reconfigure -f noninteractive slapd >/dev/null 2>&1 || true
 
 echo "[ldap] starting slapd"
+# dpkg-reconfigure restarts slapd wherever an init system will let it -
+# true under systemd (a VM), false in a container where policy-rc.d
+# blocks it. Any instance left running makes our own slapd fail to bind,
+# and set -e then kills this script with no message at all. Stop them.
+systemctl stop slapd 2>/dev/null || true
+pkill -x slapd 2>/dev/null || true
+sleep 1
+
 mkdir -p /var/run/slapd && chown openldap:openldap /var/run/slapd
-/usr/sbin/slapd -h "ldap:/// ldapi:///" -u openldap -g openldap
-for i in $(seq 1 20); do
-    ldapsearch -x -H ldap://localhost -b "$BASE" -LLL >/dev/null 2>&1 && break
+/usr/sbin/slapd -h "ldap:/// ldapi:///" -u openldap -g openldap \
+    || { echo "[ldap] FATAL: slapd would not start"; exit 1; }
+
+up=0
+for i in $(seq 1 30); do
+    if ldapwhoami -x -D "cn=admin,$BASE" -w "$LDAP_ADMIN_PASSWORD" \
+         -H ldap://localhost >/dev/null 2>&1; then up=1; break; fi
     sleep 0.5
 done
+[ "$up" = 1 ] || { echo "[ldap] FATAL: slapd did not answer on localhost:389"; exit 1; }
 
 echo "[ldap] loading DIT"
 ldapadd -x -D "cn=admin,$BASE" -w "$LDAP_ADMIN_PASSWORD" -H ldap://localhost -f ldap/01-structure.ldif >/dev/null
