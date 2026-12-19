@@ -1,0 +1,42 @@
+# Lima VM for the full wireless test.
+#
+# Docker Desktop's LinuxKit kernel does not ship mac80211_hwsim, so the
+# hostapd/wpa_supplicant association test cannot run there. This VM runs
+# a stock Ubuntu kernel, which does.
+#
+#   brew install lima
+#   limactl start --name=wifi-auth scripts/lima-wifi-auth.yaml
+#   limactl shell wifi-auth
+#
+# The repo is mounted writable at the same path inside the VM.
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img"
+    arch: "x86_64"
+
+cpus: 2
+memory: "4GiB"
+disk: "20GiB"
+
+mounts:
+  - location: "~/dev/GitHub/wifi-auth"
+    writable: true
+
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq \
+        freeradius freeradius-ldap freeradius-utils \
+        slapd ldap-utils eapoltest \
+        hostapd wpasupplicant iw rfkill kmod \
+        openssl
+      # mac80211_hwsim lives in linux-modules-extra on Ubuntu cloud images.
+      apt-get install -y -qq "linux-modules-extra-$(uname -r)" || true
+      modprobe mac80211_hwsim radios=2 || true
+      # hostapd/wpa_supplicant ship masked and would fight our manual runs.
+      systemctl disable --now hostapd wpa_supplicant freeradius slapd || true

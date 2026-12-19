@@ -12,6 +12,7 @@ credentials; no shared PSK.
 | FreeRADIUS + LDAP bind-as-user | Working, verified |
 | TLS certificate chain (own CA) | Working, verified |
 | EAP-TTLS/PAP 802.1X handshake | Working, verified (`MPPE keys OK`) |
+| Virtual AP (hostapd + mac80211_hwsim) | Implemented — run in Lima, see below |
 | Physical AP (Authenticator) | **Not done — needs hardware** |
 | Cloud VPC deployment | Not done — runs locally so far |
 | Dynamic VLAN assignment (stretch) | Not done — groups are in place for it |
@@ -151,6 +152,54 @@ so a naive `grep "Access-Accept"` matches **both** outcomes and every
 negative test silently passes. The suite anchors on `^Received
 Access-Accept`. This bug was live in an earlier version of the suite and
 reported 3 false passes.
+
+## Full wireless test (no hardware)
+
+`eapol_test` proves the RADIUS/EAP path but speaks to the server
+directly - there is no access point in the loop. This test adds one.
+
+`mac80211_hwsim` creates virtual 802.11 radios. mac80211 treats them as
+ordinary hardware, and frames are really encrypted over the virtual air
+interface, so hostapd becomes a genuine Authenticator running the real
+EAPOL state machine, 4-way handshake and PMK derivation:
+
+```
+  wpa_supplicant (wlan1)  ~~air~~  hostapd (wlan0)  --RADIUS-->  FreeRADIUS --> OpenLDAP
+     Supplicant                     Authenticator               Authentication Server
+```
+
+### Why not Docker
+
+Docker Desktop's LinuxKit kernel does not ship `mac80211_hwsim`, and
+loading kernel modules needs a kernel that has it. Use Lima:
+
+```bash
+brew install lima
+limactl start --name=wifi-auth scripts/lima-wifi-auth.yaml
+limactl shell wifi-auth
+
+cd ~/dev/GitHub/wifi-auth
+sudo ./scripts/setup-ldap.sh && sudo ./scripts/setup-certs.sh && sudo ./scripts/setup-radius.sh
+sudo freeradius -X > /tmp/radius-debug.log 2>&1 &
+sudo -E ./hwsim/run-wireless-test.sh
+```
+
+### What it asserts
+
+| Check | Why it matters |
+|---|---|
+| `CTRL-EVENT-EAP-SUCCESS` | the EAP exchange completed |
+| `wpa_state=COMPLETED` | the 4-way handshake completed, not just EAP |
+| `key_mgmt=WPA2/IEEE 802.1X` | proves Enterprise, not PSK |
+| `AP-STA-CONNECTED` | the AP authorised the port - the 802.1X outcome |
+| wrong password -> `EAP-FAILURE` and never connected | failure path is real |
+
+### What it does NOT prove
+
+Real RF, real driver behaviour, and the iPhone's own supplicant. The
+iOS EAP settings are identical to `hwsim/wpa_supplicant.conf`, so a pass
+here predicts a pass on the phone - but only an actual AP settles it.
+Say exactly this in the oral defence rather than claiming the live test.
 
 ## What is left
 

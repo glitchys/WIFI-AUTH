@@ -9,6 +9,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
         freeradius freeradius-ldap freeradius-utils \
         slapd ldap-utils \
         eapoltest \
+        hostapd wpasupplicant iw rfkill kmod \
         openssl ca-certificates procps iproute2 \
     && rm -rf /var/lib/apt/lists/*
 
