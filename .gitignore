@@ -1,0 +1,9 @@
+# Generated / secret - never commit
+.env
+ldap/02-users.ldif
+tests/*.conf
+!tests/*.conf.example
+certs/*.key
+certs/*.p12
+*.log
+.DS_Store

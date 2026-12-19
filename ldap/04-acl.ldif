@@ -1,0 +1,30 @@
+# Access control. Key security property for the report:
+#   radbind can SEARCH for users and read group membership,
+#   but can NOT read userPassword. Authentication is done by
+#   re-binding AS the user, so the hash never leaves the directory.
+dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcAccess
+olcAccess: {0}to attrs=userPassword,shadowLastChange
+  by self write
+  by anonymous auth
+  by dn.exact="cn=admin,dc=campus,dc=local" write
+  by * none
+olcAccess: {1}to dn.base=""
+  by * read
+olcAccess: {2}to dn.base="dc=campus,dc=local"
+  by dn.exact="cn=radbind,ou=services,dc=campus,dc=local" read
+  by dn.exact="cn=admin,dc=campus,dc=local" write
+  by * none
+olcAccess: {3}to dn.subtree="ou=people,dc=campus,dc=local"
+  by dn.exact="cn=radbind,ou=services,dc=campus,dc=local" read
+  by dn.exact="cn=admin,dc=campus,dc=local" write
+  by self read
+  by * none
+olcAccess: {4}to dn.subtree="ou=groups,dc=campus,dc=local"
+  by dn.exact="cn=radbind,ou=services,dc=campus,dc=local" read
+  by dn.exact="cn=admin,dc=campus,dc=local" write
+  by * none
+olcAccess: {5}to *
+  by dn.exact="cn=admin,dc=campus,dc=local" write
+  by * none

@@ -1,0 +1,22 @@
+# Authorisation groups. Membership drives the optional dynamic-VLAN stretch goal.
+
+dn: cn=students,ou=groups,dc=campus,dc=local
+objectClass: groupOfNames
+cn: students
+description: Student VLAN 20
+member: uid=alice,ou=students,ou=people,dc=campus,dc=local
+member: uid=bob,ou=students,ou=people,dc=campus,dc=local
+
+dn: cn=staff,ou=groups,dc=campus,dc=local
+objectClass: groupOfNames
+cn: staff
+description: Staff VLAN 30
+member: uid=carol,ou=staff,ou=people,dc=campus,dc=local
+
+dn: cn=wifi-users,ou=groups,dc=campus,dc=local
+objectClass: groupOfNames
+cn: wifi-users
+description: Master allow-list - must be a member to associate at all
+member: uid=alice,ou=students,ou=people,dc=campus,dc=local
+member: uid=bob,ou=students,ou=people,dc=campus,dc=local
+member: uid=carol,ou=staff,ou=people,dc=campus,dc=local

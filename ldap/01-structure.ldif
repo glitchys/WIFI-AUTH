@@ -1,0 +1,29 @@
+# ---------------------------------------------------------------
+# Directory Information Tree (DIT) skeleton
+# Base: dc=campus,dc=local
+# ---------------------------------------------------------------
+
+dn: ou=people,dc=campus,dc=local
+objectClass: organizationalUnit
+ou: people
+description: Container for all human accounts
+
+dn: ou=students,ou=people,dc=campus,dc=local
+objectClass: organizationalUnit
+ou: students
+description: Student accounts
+
+dn: ou=staff,ou=people,dc=campus,dc=local
+objectClass: organizationalUnit
+ou: staff
+description: Faculty and staff accounts
+
+dn: ou=groups,dc=campus,dc=local
+objectClass: organizationalUnit
+ou: groups
+description: Authorisation groups (used for VLAN assignment)
+
+dn: ou=services,dc=campus,dc=local
+objectClass: organizationalUnit
+ou: services
+description: Non-human service accounts (RADIUS bind, monitoring)

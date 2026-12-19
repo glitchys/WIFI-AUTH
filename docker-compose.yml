@@ -1,0 +1,16 @@
+services:
+  radius:
+    build: .
+    container_name: wifi-auth
+    env_file:
+      - .env
+    # Mounted so edits to configs/LDIFs take effect without rebuilding.
+    volumes:
+      - ./ldap:/opt/wifi-auth/ldap
+      - ./radius:/opt/wifi-auth/radius
+      - ./tests:/opt/wifi-auth/tests
+      - ./scripts:/opt/wifi-auth/scripts
+    ports:
+      - "1812:1812/udp"
+      - "1813:1813/udp"
+      - "389:389"

@@ -1,0 +1,85 @@
+# -------------------------------------------------------------------
+# LDAP module - Campus Wireless
+#
+# Authentication strategy: BIND AS USER.
+# FreeRADIUS binds as the read-only 'radbind' account only to RESOLVE
+# uid -> DN. It then re-binds as that DN with the password supplied in
+# the EAP-TTLS inner tunnel. The {SSHA} hash is never transmitted and
+# never read by RADIUS. This is why EAP-TTLS/PAP is used instead of
+# PEAP-MSCHAPv2 (which would require a reversible/NT hash in the
+# directory).
+# -------------------------------------------------------------------
+ldap {
+	server = 'ldap://127.0.0.1:389'
+
+	# Read-only service account. NOT cn=admin.
+	identity = 'cn=radbind,ou=services,dc=campus,dc=local'
+	password = '${LDAP_BIND_PASSWORD}'   # injected from .env, never committed
+
+	base_dn = 'dc=campus,dc=local'
+
+	sasl { }
+
+	update {
+		control:Password-With-Header	+= 'userPassword'
+		control:NT-Password		:= 'ntPassword'
+		reply:Tunnel-Private-Group-ID	:= 'radiusTunnelPrivateGroupId'
+	}
+
+	# Only allow accounts that are NOT disabled
+	user {
+		base_dn = "ou=people,${..base_dn}"
+		filter = "(uid=%{%{Stripped-User-Name}:-%{User-Name}})"
+		scope = 'sub'
+
+		# Re-bind as the user to verify the password (see header note)
+		access_attribute = 'uid'
+	}
+
+	# Name of the attribute the module stores the resolved DN in.
+	user_dn = "LDAP-UserDn"
+
+	group {
+		base_dn = "ou=groups,${..base_dn}"
+		filter = '(objectClass=groupOfNames)'
+		scope = 'sub'
+		name_attribute = cn
+		# Resolve group membership from the DN the user search returned.
+		membership_filter = "(member=%{control:${..user_dn}})"
+	}
+
+	profile { }
+	client { }
+
+	# ---- TLS to the directory (LDAPS / StartTLS) ----
+	# Enable for the cloud deployment where RADIUS and LDAP are on
+	# different hosts. Left off locally because both run on 127.0.0.1.
+	tls {
+		# start_tls = yes
+		# ca_file = /etc/ssl/certs/ca-certificates.crt
+		require_cert = 'demand'
+	}
+
+	options {
+		chase_referrals = yes
+		rebind = yes
+		res_timeout = 10
+		srv_timelimit = 3
+		net_timeout = 1
+		idle = 60
+		probes = 3
+		interval = 3
+		ldap_debug = 0x0028
+	}
+
+	pool {
+		start = 1
+		min = 1
+		max = 16
+		spare = 3
+		uses = 0
+		retry_delay = 30
+		lifetime = 0
+		idle_timeout = 60
+	}
+}

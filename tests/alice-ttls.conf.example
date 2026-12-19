@@ -1,0 +1,13 @@
+# EAP-TTLS / PAP supplicant profile - mirrors what the iPhone and Mac send.
+network={
+    ssid="CampusSecure"
+    key_mgmt=WPA-EAP
+    eap=TTLS
+    # Outer identity: anonymised, travels in cleartext over the air.
+    anonymous_identity="anonymous@campus.local"
+    # Inner identity + password: encrypted inside the TLS tunnel.
+    identity="alice"
+    password="REPLACE_ME"
+    ca_cert="../certs/ca.pem"
+    phase2="auth=PAP"
+}
