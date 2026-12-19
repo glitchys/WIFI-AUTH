@@ -3,6 +3,7 @@
 # Ubuntu ships FreeRADIUS pointed at the snakeoil cert, which every
 # supplicant rejects with unknown_ca. These replace it.
 set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
 CERTDIR=/etc/freeradius/3.0/certs
 cd "$CERTDIR"
 
@@ -43,5 +44,9 @@ done
 openssl verify -CAfile ca.pem server.pem >/dev/null || { echo "[certs] FATAL: chain does not verify"; exit 1; }
 
 # Publish the CA so supplicants (and the test suite) can trust it.
-mkdir -p /opt/wifi-auth/certs && cp ca.pem /opt/wifi-auth/certs/ca.pem
+# Derive the repo root from this script's location - a hardcoded
+# /opt/wifi-auth works in the container but leaves certs/ca.pem stale
+# in a VM, and every EAP test then fails with unknown_ca.
+mkdir -p "$REPO/certs" && cp ca.pem "$REPO/certs/ca.pem"
+echo "[certs] CA published to $REPO/certs/ca.pem"
 echo "[certs] ok - chain verifies"

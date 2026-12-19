@@ -1,6 +1,7 @@
 #!/bin/bash
 # Provision OpenLDAP: domain, DIT, users, groups, ACLs.
 set -euo pipefail
+cd "$(dirname "$0")/.."   # all paths below are repo-relative
 : "${LDAP_ADMIN_PASSWORD:?set in .env}"
 : "${LDAP_BIND_PASSWORD:?set in .env}"
 BASE="dc=campus,dc=local"

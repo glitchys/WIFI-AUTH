@@ -1,6 +1,7 @@
 #!/bin/bash
 # Install the repo's FreeRADIUS configs and inject secrets from .env.
 set -euo pipefail
+cd "$(dirname "$0")/.."   # all paths below are repo-relative
 : "${LDAP_BIND_PASSWORD:?set in .env}"
 : "${TEST_SECRET:?set in .env}"
 FR=/etc/freeradius/3.0
