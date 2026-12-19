@@ -33,8 +33,12 @@ chk(){ if [ "$2" = "$3" ]; then echo "  PASS  $1"; pass=$((pass+1));
 has(){ grep -qE "$2" "$1" 2>/dev/null && echo yes || echo no; }
 
 cleanup(){
-    pkill -f "hostapd $RUN"        2>/dev/null
+    # Kill broadly, not just our own command lines: anything still
+    # holding wlan0 stops the next run from configuring the driver.
+    pkill -f "hostapd $RUN"             2>/dev/null
+    pkill -x hostapd                    2>/dev/null
     pkill -f "wpa_supplicant -Dnl80211" 2>/dev/null
+    pkill -x wpa_supplicant             2>/dev/null
     sleep 1
     rmmod mac80211_hwsim 2>/dev/null
 }
@@ -47,7 +51,30 @@ for b in hostapd wpa_supplicant iw; do
 done
 
 echo "--- Setting up virtual radios ---"
+# Anything that manages interfaces will grab wlan0 the moment hwsim
+# creates it, and hostapd then dies with "Could not configure driver
+# mode" / "Match already configured".
+systemctl stop wpa_supplicant 2>/dev/null || true
+systemctl stop NetworkManager 2>/dev/null || true
 cleanup 2>/dev/null
+
+# Reusing radios left over from a previous run keeps that run's frame
+# registrations, which is the same failure. Force a clean reload: the
+# radios must be NEW, not merely present.
+for i in $(seq 1 10); do
+    lsmod 2>/dev/null | grep -q '^mac80211_hwsim' || break
+    rmmod mac80211_hwsim 2>/dev/null
+    sleep 0.5
+done
+if lsmod 2>/dev/null | grep -q '^mac80211_hwsim'; then
+    echo "FATAL: mac80211_hwsim is loaded and will not unload."
+    echo "  Something still holds the interfaces:"
+    fuser -v /dev/rfkill 2>&1 | tail -5
+    pgrep -a 'hostapd|wpa_supplicant' || true
+    echo "  Kill those, or reboot the VM: limactl stop wifi-auth && limactl start wifi-auth"
+    exit 1
+fi
+
 modprobe mac80211_hwsim radios=2 || {
     echo "FATAL: cannot load mac80211_hwsim."
     echo "  Docker Desktop's kernel does not ship it. Use a Lima or UTM"
