@@ -73,7 +73,15 @@ ldap {
 	}
 
 	pool {
-		start = 1
+		#  start = 0, not 1.
+		#  With start = 1 FreeRADIUS opens an LDAP connection during
+		#  startup; if the directory is not up, or the bind fails, it
+		#  logs "Removing connection pool" then "Instantiation failed
+		#  for module ldap" and REFUSES TO START AT ALL. Opening
+		#  connections lazily means RADIUS still starts, serves what it
+		#  can, and recovers by itself once the directory returns -
+		#  which matters once the two live on separate hosts.
+		start = 0
 		min = 1
 		max = 16
 		spare = 3
