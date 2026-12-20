@@ -1,5 +1,4 @@
 #!/bin/bash
-# Brings the whole stack up, then either runs the tests or stays up.
 set -euo pipefail
 cd /opt/wifi-auth
 

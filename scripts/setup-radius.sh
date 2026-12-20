@@ -1,7 +1,6 @@
 #!/bin/bash
-# Install the repo's FreeRADIUS configs and inject secrets from .env.
 set -euo pipefail
-cd "$(dirname "$0")/.."   # all paths below are repo-relative
+cd "$(dirname "$0")/.."
 : "${LDAP_BIND_PASSWORD:?set in .env}"
 : "${TEST_SECRET:?set in .env}"
 FR=/etc/freeradius/3.0
@@ -14,8 +13,6 @@ install -o freerad -g freerad -m 640 radius/sites-available/inner-tunnel "$FR/si
 install -o freerad -g freerad -m 640 radius/clients.conf "$FR/clients.conf"
 ln -sf ../mods-available/ldap "$FR/mods-enabled/ldap"
 
-# Secrets live only in .env. Substitute the named placeholders - do NOT
-# run envsubst over these files, it would eat FreeRADIUS's own ${certdir}.
 echo "[radius] injecting secrets"
 sed -i "s|\${LDAP_BIND_PASSWORD}|${LDAP_BIND_PASSWORD}|g" "$FR/mods-available/ldap"
 sed -i "s|\${TEST_SECRET}|${TEST_SECRET}|g" "$FR/clients.conf"

@@ -1,6 +1,3 @@
-# Build/test environment for the 802.1X stack.
-# Ubuntu 24.04 matches the target cloud VM. Works on Apple Silicon (arm64)
-# and Intel Macs without changes.
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive

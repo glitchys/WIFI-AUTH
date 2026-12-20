@@ -1,5 +1,3 @@
-# Authorisation groups. Membership drives the optional dynamic-VLAN stretch goal.
-
 dn: cn=students,ou=groups,dc=campus,dc=local
 objectClass: groupOfNames
 cn: students

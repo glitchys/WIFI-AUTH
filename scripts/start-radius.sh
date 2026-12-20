@@ -1,17 +1,8 @@
 #!/bin/bash
-# Start FreeRADIUS in debug mode and prove it is actually listening.
-#
-# Running it with "freeradius -X &" hides the failure: the shell reports
-# a job number, the process dies, and every later test fails with no
-# obvious cause. This waits for readiness and prints the real error.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 LOG=${RADIUS_LOG:-/tmp/radius-debug.log}
 
-# A log left behind by an earlier run can belong to another user, and
-# then the redirect below fails, freeradius never runs, and this script
-# reports the STALE contents as if they were current. Prove we can write
-# it, and start from empty so nothing old is ever mistaken for new.
 if ! : > "$LOG" 2>/dev/null; then
     rm -f "$LOG" 2>/dev/null || true
     if ! : > "$LOG" 2>/dev/null; then
@@ -20,7 +11,6 @@ if ! : > "$LOG" 2>/dev/null; then
     fi
 fi
 
-# A packaged freeradius may be running under systemd and holding 1812.
 systemctl stop freeradius 2>/dev/null || true
 pkill -f "freeradius -X" 2>/dev/null || true
 pkill -x freeradius 2>/dev/null || true

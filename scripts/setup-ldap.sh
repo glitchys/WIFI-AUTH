@@ -1,7 +1,6 @@
 #!/bin/bash
-# Provision OpenLDAP: domain, DIT, users, groups, ACLs.
 set -euo pipefail
-cd "$(dirname "$0")/.."   # all paths below are repo-relative
+cd "$(dirname "$0")/.."
 : "${LDAP_ADMIN_PASSWORD:?set in .env}"
 : "${LDAP_BIND_PASSWORD:?set in .env}"
 BASE="dc=campus,dc=local"
@@ -23,10 +22,6 @@ rm -rf /var/lib/ldap/* /etc/ldap/slapd.d/*
 dpkg-reconfigure -f noninteractive slapd >/dev/null 2>&1 || true
 
 echo "[ldap] starting slapd"
-# dpkg-reconfigure restarts slapd wherever an init system will let it -
-# true under systemd (a VM), false in a container where policy-rc.d
-# blocks it. Any instance left running makes our own slapd fail to bind,
-# and set -e then kills this script with no message at all. Stop them.
 systemctl stop slapd 2>/dev/null || true
 pkill -x slapd 2>/dev/null || true
 sleep 1

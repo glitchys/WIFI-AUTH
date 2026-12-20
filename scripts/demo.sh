@@ -1,8 +1,4 @@
 #!/bin/bash
-# Presentation demo: four beats, paced by Enter.
-#
-# Sources .env itself, so it cannot fail with an empty shared secret in a
-# fresh terminal - which looks exactly like a broken server on stage.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] || { echo "FATAL: no .env in $(pwd)"; exit 1; }

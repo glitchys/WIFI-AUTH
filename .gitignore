@@ -1,4 +1,3 @@
-# Generated / secret - never commit
 .env
 ldap/02-users.ldif
 tests/*.conf

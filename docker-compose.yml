@@ -4,7 +4,6 @@ services:
     container_name: wifi-auth
     env_file:
       - .env
-    # Mounted so edits to configs/LDIFs take effect without rebuilding.
     volumes:
       - ./ldap:/opt/wifi-auth/ldap
       - ./radius:/opt/wifi-auth/radius

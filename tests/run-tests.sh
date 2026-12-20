@@ -1,14 +1,8 @@
 #!/bin/bash
-# Three-layer verification suite.
-#   Layer 1  directory only      - ldapsearch / ldapwhoami
-#   Layer 2  RADIUS protocol     - radtest (PAP)
-#   Layer 3  full 802.1X         - eapol_test (EAP-TTLS/PAP)
-# Each layer is provable on its own, so a failure localises the fault.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 [ -f .env ] && . ./.env
 
-# No password fallbacks: a default here would be a committed credential.
 RAD_IP=${RAD_IP:-127.0.0.1}
 SECRET=${TEST_SECRET:?set TEST_SECRET in .env}
 BIND_PW=${LDAP_BIND_PASSWORD:?set LDAP_BIND_PASSWORD in .env}
@@ -35,9 +29,6 @@ chk "alice rejected with wrong password" "$?" "49"
 chk "alice is in group 'students'" "$(q -b "ou=groups,$BASE" "(member=uid=alice,ou=students,ou=people,$BASE)" cn | grep -c '^cn: students')" "1"
 
 echo "--- Layer 2: RADIUS protocol (radtest / PAP) ---"
-# NOTE: radtest prints "Expected Access-Accept got Access-Reject" on a
-# reject, so a naive grep for "Access-Accept" matches BOTH outcomes.
-# Anchor on the "Received" line or every negative test silently passes.
 t(){ radtest "$1" "$2" "$RAD_IP" 0 "$SECRET" 2>&1 | grep -qE "^Received Access-Accept" && echo accept || echo reject; }
 chk "alice   + correct pw -> Accept" "$(t alice "$ALICE_PW")" "accept"
 chk "alice   + wrong   pw -> Reject" "$(t alice WrongPass)"   "reject"
@@ -47,7 +38,6 @@ chk "mallory (no account) -> Reject" "$(t mallory AnyPass)"   "reject"
 chk "empty password       -> Reject" "$(t alice '')"          "reject"
 
 echo "--- Layer 3: 802.1X EAP-TTLS/PAP (eapol_test) ---"
-# Build a live supplicant profile from the committed template.
 mk(){ sed -e "s|REPLACE_ME|$1|" -e "s|ca_cert=\"../certs/ca.pem\"|ca_cert=\"$2\"|" \
         tests/alice-ttls.conf.example > "$3"; }
 e(){ eapol_test -c "$1" -a "$RAD_IP" -p 1812 -s "$SECRET" 2>&1; }
@@ -55,15 +45,11 @@ e(){ eapol_test -c "$1" -a "$RAD_IP" -p 1812 -s "$SECRET" 2>&1; }
 mk "$ALICE_PW" "$CA" /tmp/ok.conf
 out=$(e /tmp/ok.conf)
 chk "alice EAP-TTLS/PAP -> SUCCESS" "$(echo "$out" | tail -1)" "SUCCESS"
-# SUCCESS alone is not enough: without usable MPPE keys the AP cannot
-# derive a session key, so the client would associate and then fail.
 chk "MPPE session keys derived" "$(echo "$out" | grep -c 'MPPE keys OK: 1')" "1"
 
 mk "WrongPass" "$CA" /tmp/bad.conf
 chk "alice wrong pw -> FAILURE" "$(e /tmp/bad.conf | tail -1)" "FAILURE"
 
-# Rogue-AP test: supplicant must refuse a server cert from an untrusted
-# CA. This is the attack WPA-Enterprise exists to prevent.
 mk "$ALICE_PW" "/etc/ssl/certs/ca-certificates.crt" /tmp/badca.conf
 chk "untrusted CA (rogue AP) -> FAILURE" "$(e /tmp/badca.conf | tail -1)" "FAILURE"
 

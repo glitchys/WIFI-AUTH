@@ -1,8 +1,3 @@
-# ---------------------------------------------------------------
-# Directory Information Tree (DIT) skeleton
-# Base: dc=campus,dc=local
-# ---------------------------------------------------------------
-
 dn: ou=people,dc=campus,dc=local
 objectClass: organizationalUnit
 ou: people

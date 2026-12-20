@@ -1,11 +1,4 @@
 #!/bin/bash
-# Bring the whole stack up with ONE command.
-#
-# Run as:  sudo /path/to/wifi-auth/scripts/up.sh
-#
-# Sources .env itself and uses absolute paths, so it does not matter
-# which directory you are in or whether your shell has the environment
-# loaded. That removes the two things that have broken this most often.
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO"

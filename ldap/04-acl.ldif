@@ -1,7 +1,3 @@
-# Access control. Key security property for the report:
-#   radbind can SEARCH for users and read group membership,
-#   but can NOT read userPassword. Authentication is done by
-#   re-binding AS the user, so the hash never leaves the directory.
 dn: olcDatabase={1}mdb,cn=config
 changetype: modify
 replace: olcAccess
